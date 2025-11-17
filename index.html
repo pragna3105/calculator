@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Masai Calculator (Layout + Function)</title>
+
+  <style>
+    /* page */
+    :root{
+      --bg:#f7fbfc;
+      --calc-bg:#ffffff;
+      --accent:#0b6b8f;
+      --muted:#9aa7ad;
+      --danger:#e74c3c;
+      --btn-radius:8px;
+    }
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background:linear-gradient(180deg,#f0f7fa 0%,var(--bg) 100%);
+      padding:24px;
+    }
+
+    /* wrapper */
+    .calculator-wrap{
+      width:320px;
+      max-width:92vw;
+      background:var(--calc-bg);
+      border-radius:16px;
+      box-shadow:0 10px 25px rgba(10,30,40,0.08);
+      padding:18px;
+      box-sizing:border-box;
+    }
+
+    .title{
+      text-align:center;
+      color:var(--accent);
+      font-weight:600;
+      margin:0 0 12px 0;
+      font-size:18px;
+    }
+
+    /* display */
+    .display{
+      background:#f3f7f8;
+      border-radius:10px;
+      padding:12px;
+      min-height:52px;
+      box-sizing:border-box;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      margin-bottom:12px;
+    }
+
+    .small{
+      font-size:12px;
+      color:var(--muted);
+      margin-bottom:4px;
+    }
+
+    .screen{
+      font-size:20px;
+      font-weight:600;
+      color:#052c33;
+      word-break:break-all;
+      min-height:22px;
+    }
+
+    /* keypad grid */
+    .keys{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:10px;
+    }
+
+    button.key{
+      border:0;
+      border-radius:var(--btn-radius);
+      padding:14px 10px;
+      font-size:16px;
+      font-weight:600;
+      cursor:pointer;
+      box-shadow:0 2px 6px rgba(10,30,40,0.04);
+      transition:transform .08s ease, box-shadow .08s ease;
+      background:#fafafa;
+      color:#0b3b3f;
+    }
+
+    button.key:active{ transform: translateY(2px); }
+
+    /* special styles */
+    .key.op { background:#111827; color:#fff; }
+    .key.equal { background:var(--accent); color:#fff; grid-column: span 2; }
+    .key.clear { background:var(--danger); color:#fff; }
+    .key.zero { grid-column: span 2; }
+
+    /* smaller screens */
+    @media (max-width:360px){
+      .calculator-wrap{ padding:14px; width:300px; }
+      button.key{ padding:12px 8px; font-size:15px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="calculator-wrap" role="application" aria-label="Masai Calculator">
+    <h2 class="title">Masai Calculator</h2>
+
+    <div class="display" aria-hidden="false">
+      <div class="small">Result</div>
+      <div id="screen" class="screen">0</div>
+    </div>
+
+    <div class="keys">
+      <!-- row 1 -->
+      <button class="key clear" id="clear">C</button>
+      <button class="key" data-key="(">(</button>
+      <button class="key" data-key=")">)</button>
+      <button class="key op" data-key="/">÷</button>
+
+      <!-- row 2 -->
+      <button class="key" data-key="7">7</button>
+      <button class="key" data-key="8">8</button>
+      <button class="key" data-key="9">9</button>
+      <button class="key op" data-key="*">×</button>
+
+      <!-- row 3 -->
+      <button class="key" data-key="4">4</button>
+      <button class="key" data-key="5">5</button>
+      <button class="key" data-key="6">6</button>
+      <button class="key op" data-key="-">−</button>
+
+      <!-- row 4 -->
+      <button class="key" data-key="1">1</button>
+      <button class="key" data-key="2">2</button>
+      <button class="key" data-key="3">3</button>
+      <button class="key op" data-key="+">+</button>
+
+      <!-- row 5 -->
+      <button class="key zero" data-key="0">0</button>
+      <button class="key" data-key=".">.</button>
+      <button class="key equal" id="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    // Simple calculator logic (safe-ish & small)
+    // Keys are mapped to characters for evaluation.
+    (function(){
+      const screen = document.getElementById('screen');
+      const keys = document.querySelectorAll('.key');
+      const clearBtn = document.getElementById('clear');
+      const eqBtn = document.getElementById('equals');
+
+      let expression = '';
+
+      function updateScreen(){
+        screen.textContent = expression === '' ? '0' : expression;
+      }
+
+      // map displayed operator symbols to JS operators for eval
+      function displayToEval(str){
+        // replace × and ÷ and − with JS operators
+        return str.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+      }
+
+      keys.forEach(k=>{
+        k.addEventListener('click', ()=> {
+          const key = k.getAttribute('data-key');
+          // clear & equals handled separately
+          if(!key) return;
+          // append key to expression, avoid multiple leading zeros like "00"
+          if(expression === '0' && key === '0') return;
+          // keep expression simple (no validation heavy) — just append
+          expression += key;
+          updateScreen();
+        });
+      });
+
+      clearBtn.addEventListener('click', ()=>{
+        expression = '';
+        updateScreen();
+      });
+
+      eqBtn.addEventListener('click', ()=>{
+        if(!expression) return;
+        try {
+          // small sanitization: allow only digits, operators and parentheses and dot
+          const sanitized = expression.replace(/[^0-9+\-*/().]/g, '');
+          // prevent empty after sanitization
+          if(sanitized.trim() === '') {
+            screen.textContent = '0';
+            expression = '';
+            return;
+          }
+          // evaluate using Function constructor which is slightly safer than direct eval
+          const result = Function('"use strict"; return (' + displayToEval(sanitized) + ')')();
+          expression = String(result);
+          updateScreen();
+        } catch (e) {
+          screen.textContent = 'Error';
+          expression = '';
+        }
+      });
+
+      // allow keyboard input (basic)
+      window.addEventListener('keydown', (e)=>{
+        const allowed = '0123456789+-*/().';
+        if(allowed.includes(e.key)){
+          expression += e.key;
+          updateScreen();
+        } else if(e.key === 'Enter' || e.key === '=') {
+          eqBtn.click();
+        } else if(e.key === 'Backspace') {
+          expression = expression.slice(0,-1);
+          updateScreen();
+        } else if(e.key.toLowerCase() === 'c') {
+          clearBtn.click();
+        }
+      });
+
+      // initial
+      updateScreen();
+    })();
+  </script>
+
+</body>
+</html>
